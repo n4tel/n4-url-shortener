@@ -1,0 +1,18 @@
+# Backend
+backend/target/
+*.db
+*.db-wal
+*.db-shm
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Environment
+.env
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
