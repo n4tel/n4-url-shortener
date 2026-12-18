@@ -12,17 +12,22 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class RedirectController {
-    
+
     private final RedirectService redirectService;
 
-    public RedirectController(RedirectService redirectService){
+    public RedirectController(RedirectService redirectService) {
         this.redirectService = redirectService;
     }
 
-    @GetMapping("/{code}")
-    public ResponseEntity<Void> redirect(@PathVariable String code){
-        String targetUrl = redirectService.findTargetUrl(code).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    @GetMapping({ "/", "/{code}" })
+    public ResponseEntity<Void> redirect(@PathVariable(required = false) String code) {
+        if (code == null) {
+            code = "_direct";
+        }
+        String targetUrl = redirectService.findTargetUrl(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(targetUrl)).cacheControl(CacheControl.noStore()).build();
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(targetUrl))
+                .cacheControl(CacheControl.noStore()).build();
     }
 }

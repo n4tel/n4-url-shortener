@@ -73,6 +73,50 @@ class UrlshortenerApplicationTests {
 
         }
 
+        @Test
+        @Transactional
+        void fallbackDirectBareDomain() throws Exception {
+                String directUrl = "ft.nvier.ch";
+
+                jdbcTemplate.update("UPDATE destination SET url = ? WHERE name = 'default'", directUrl);
+
+                mockMvc.perform(get("/"))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, directUrl));
+
+        }
+
+        @Test
+        @Transactional
+        void fallbackDirectUnknownCode() throws Exception {
+                String directUrl = "ft.nvier.ch";
+
+                jdbcTemplate.update("UPDATE destination SET url = ? WHERE name = 'default'", directUrl);
+
+                mockMvc.perform(get("/unknownCode"))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, directUrl));
+
+        }
+
+        @Test
+        @Transactional
+        void fallbackDirectSoftDeleted() throws Exception {
+                String destinationUrl = "https://tickets.ch";
+                String code = "ig";
+                String directUrl = "https://ft.nvier.ch";
+
+                jdbcTemplate.update("UPDATE destination SET url = ? WHERE name = 'default'", directUrl);
+
+                createDestinationAndLink(destinationUrl, code);
+                jdbcTemplate.update("UPDATE link SET deleted_at = CURRENT_TIMESTAMP WHERE code = ?", code);
+
+                mockMvc.perform(get("/" + code))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, directUrl));
+
+        }
+
         private void createDestinationAndLink(String destinationUrl, String code) {
                 String destinationName = "Tickets 2026";
 
