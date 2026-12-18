@@ -19,7 +19,7 @@ public class RedirectController {
         this.redirectService = redirectService;
     }
 
-    @GetMapping({ "/", "/{code}" })
+    @GetMapping({ "/", "/{code:[A-Za-z0-9-]+}" })
     public ResponseEntity<Void> redirect(@PathVariable(required = false) String code) {
         if (code == null) {
             code = "_direct";

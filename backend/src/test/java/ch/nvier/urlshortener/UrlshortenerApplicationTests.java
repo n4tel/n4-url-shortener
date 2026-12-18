@@ -131,6 +131,27 @@ class UrlshortenerApplicationTests {
 
         }
 
+        @Test
+        void reservedPathAdminNotRedirected() throws Exception {
+                mockMvc.perform(get("/admin"))
+                                .andExpect(status().isNotFound());
+
+        }
+
+        @Test
+        void reservedPathApiNotRedirected() throws Exception {
+                mockMvc.perform(get("/api"))
+                                .andExpect(status().isNotFound());
+
+        }
+
+        @Test
+        void assetNotRedirected() throws Exception {
+                mockMvc.perform(get("/favicon.ico"))
+                                .andExpect(status().isNotFound());
+
+        }
+
         private void createDestinationAndLink(String destinationUrl, String code) {
                 String destinationName = "Tickets 2026";
 
