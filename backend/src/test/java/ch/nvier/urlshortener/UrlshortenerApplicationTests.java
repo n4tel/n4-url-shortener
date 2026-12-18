@@ -4,38 +4,88 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.transaction.annotation.Transactional;
 
-
 @SpringBootTest
+@AutoConfigureMockMvc
 class UrlshortenerApplicationTests {
 
-	@Autowired
-    private JdbcTemplate jdbcTemplate;
+        @Autowired
+        private JdbcTemplate jdbcTemplate;
+        @Autowired
+        private MockMvc mockMvc;
 
-	@Test
-	void contextLoads() {
-	}
+        @Test
+        void contextLoads() {
+        }
 
-	 @Test
-    @Transactional
-    void clickWithUnknownLinkIsRejected() {
-        Long destinationId = jdbcTemplate.queryForObject(
-                "SELECT id FROM destination WHERE name = 'default'",
-                Long.class
-        );
+        // test real foreign keys
+        @Test
+        @Transactional
+        void clickWithUnknownLinkIsRejected() {
+                Long destinationId = jdbcTemplate.queryForObject(
+                                "SELECT id FROM destination WHERE name = 'default'",
+                                Long.class);
 
-        assertThrows(DataIntegrityViolationException.class, () ->
-                jdbcTemplate.update("""
-                        INSERT INTO click (clicked_at, link_id, destination_id, device_class)
-                        VALUES (CURRENT_TIMESTAMP, ?, ?, 'other')
-                        """,
-                        -1L,
-                        destinationId
-                )
-        );
-    }
+                assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update("""
+                                INSERT INTO click (clicked_at, link_id, destination_id, device_class)
+                                VALUES (CURRENT_TIMESTAMP, ?, ?, 'other')
+                                """,
+                                -1L,
+                                destinationId));
+        }
+
+        // test known code redirect 302 & no store
+        @Test
+        @Transactional
+        void knownCodeRedirectsWith302AndNoStore() throws Exception {
+                String destinationUrl = "https://tickets.ch";
+                String code = "Ig";
+
+                createDestinationAndLink(destinationUrl, code);
+
+                mockMvc.perform(get("/" + code))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, destinationUrl))
+                                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+
+        }
+
+        @Test
+        @Transactional
+        void caseInsensitive() throws Exception {
+                String destinationUrl = "https://tickets.ch";
+
+                createDestinationAndLink(destinationUrl, "ig");
+
+                mockMvc.perform(get("/" + "IG"))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, destinationUrl))
+                                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+
+        }
+
+        private void createDestinationAndLink(String destinationUrl, String code) {
+                String destinationName = "Tickets 2026";
+
+                jdbcTemplate.update("INSERT INTO destination (name, url) VALUES (?,?)", destinationName,
+                                destinationUrl);
+
+                Long destinationId = jdbcTemplate.queryForObject(
+                                "SELECT id FROM destination WHERE name = ?",
+                                Long.class,
+                                destinationName);
+                jdbcTemplate.update("INSERT INTO link (code, label, destination_id) VALUES (?,?,?)", code,
+                                "Instagram bio",
+                                destinationId);
+        }
 
 }
