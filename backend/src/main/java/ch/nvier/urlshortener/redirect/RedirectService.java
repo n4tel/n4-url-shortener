@@ -1,34 +1,65 @@
 package ch.nvier.urlshortener.redirect;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
+import ch.nvier.urlshortener.click.Click;
+import ch.nvier.urlshortener.click.ClickRepository;
+import ch.nvier.urlshortener.link.Link;
 import ch.nvier.urlshortener.link.LinkRepository;
 
 @Service
 public class RedirectService {
 
-    private final LinkRepository linkRepository;
-
-    public RedirectService(LinkRepository linkRepository) {
-        this.linkRepository = linkRepository;
-    }
+    private static final Logger log = LoggerFactory.getLogger(RedirectService.class);
 
     private static final Set<String> RESERVED_CODES = Set.of("admin", "api", "actuator", "health", "login", "logout",
             "assets", "static");
 
-    public Optional<String> findTargetUrl(String code) {
+    private final LinkRepository linkRepository;
+    private final ClickRepository clickRepository;
+
+    public RedirectService(LinkRepository linkRepository, ClickRepository clickRepository) {
+        this.linkRepository = linkRepository;
+        this.clickRepository = clickRepository;
+    }
+
+    public Optional<String> findTargetUrl(String code, boolean countclick) {
         String normalizedCode = code.toLowerCase(Locale.ROOT);
 
         if (RESERVED_CODES.contains(normalizedCode)) {
             return Optional.empty();
         }
-        return linkRepository.findByCodeIgnoreCaseAndDeletedAtIsNull(code)
-                .or(() -> linkRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("_direct"))
-                .map(link -> link.getDestination().getUrl());
+
+        Optional<Link> foundLink = linkRepository.findByCodeIgnoreCaseAndDeletedAtIsNull(code)
+                .or(() -> linkRepository.findByCodeIgnoreCaseAndDeletedAtIsNull("_direct"));
+
+        if (foundLink.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Link link = foundLink.get();
+
+        if (countclick) {
+            Click click = new Click(OffsetDateTime.now(ZoneOffset.UTC), link, link.getDestination(), "other");
+
+            try {
+                clickRepository.saveAndFlush(click);
+            } catch (DataAccessException exception) {
+                log.error("Could not record click for link {}", link.getId(), exception);
+
+            }
+        }
+
+        return Optional.of(link.getDestination().getUrl());
     }
 
 }

@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 @RestController
 public class RedirectController {
 
@@ -20,11 +22,14 @@ public class RedirectController {
     }
 
     @GetMapping({ "/", "/{code:[A-Za-z0-9-]+}" })
-    public ResponseEntity<Void> redirect(@PathVariable(required = false) String code) {
+    public ResponseEntity<Void> redirect(@PathVariable(required = false) String code, HttpServletRequest request) {
         if (code == null) {
             code = "_direct";
         }
-        String targetUrl = redirectService.findTargetUrl(code)
+
+        boolean countClick = "GET".equals(request.getMethod());
+
+        String targetUrl = redirectService.findTargetUrl(code, countClick)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(targetUrl))
