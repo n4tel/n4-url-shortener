@@ -117,6 +117,20 @@ class UrlshortenerApplicationTests {
 
         }
 
+        @Test
+        @Transactional
+        void queryStringsAreIgnored() throws Exception {
+                String destinationUrl = "https://tickets.ch";
+                String code = "Ig";
+
+                createDestinationAndLink(destinationUrl, code);
+
+                mockMvc.perform(get("/" + code).queryParam("fbclid", "tracking-value"))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, destinationUrl));
+
+        }
+
         private void createDestinationAndLink(String destinationUrl, String code) {
                 String destinationName = "Tickets 2026";
 
