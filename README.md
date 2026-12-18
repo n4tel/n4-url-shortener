@@ -42,8 +42,72 @@ the milestones.
 
 ## Running locally
 
-_To be filled in by the implementer once milestone 0 is done_ (how to start backend and frontend in dev mode, how to
-run the tests, which environment variables are needed).
+### Prerequisites
+
+- Java 25
+- Node.js 24 and npm
+- PostgreSQL 19
+
+### 1. Start PostgreSQL
+
+Start the PostgreSQL server using the service controls for your operating system.
+
+### 2. Create a local database and user
+
+Connect to PostgreSQL as an administrator using pgAdmin or `psql`, then run these commands once. Replace the example
+password with a local development password:
+
+```sql
+CREATE ROLE urlshortener WITH LOGIN PASSWORD 'replace-with-a-local-password';
+CREATE DATABASE urlshortener OWNER urlshortener;
+```
+
+### 3. Start the backend
+
+In a terminal, set the connection variables and start the backend from `backend/`:
+
+```bash
+cd backend
+export SPRING_DATASOURCE_URL='jdbc:postgresql://localhost:5432/urlshortener'
+export SPRING_DATASOURCE_USERNAME='urlshortener'
+export SPRING_DATASOURCE_PASSWORD='replace-with-a-local-password'
+./mvnw spring-boot:run
+```
+
+Use the same password you set for the `urlshortener` database user. The backend starts at `http://localhost:8080`.
+Keep this terminal open while using the frontend.
+
+### 4. Start the frontend
+
+Open a second terminal and run:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite, usually `http://localhost:5173/admin/`. The Vite development server proxies `/api`
+requests to the backend at `http://localhost:8080`.
+
+### 5. Run checks
+
+With PostgreSQL running and the backend connection variables set in the terminal, run from `backend/`:
+
+```bash
+./mvnw verify
+```
+
+Run the frontend production build from `frontend/`:
+
+```bash
+npm run build
+```
+
+The frontend build is written to `frontend/dist/`.
+
+Stop the backend and frontend with `Ctrl+C` in their respective terminals. Stop PostgreSQL separately using your
+installation's service controls.
 
 ## How to work on this
 
