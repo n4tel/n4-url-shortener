@@ -245,6 +245,28 @@ class UrlshortenerApplicationTests {
                 assertEquals(1L, clickCount);
         }
 
+        @Test
+        @Transactional
+        void botGetRedirectsWithoutBeingCounted() throws Exception {
+                String code = "bot-test";
+                String destinationUrl = "https://tickets.ch";
+                createDestinationAndLink(destinationUrl, code);
+
+                mockMvc.perform(get("/" + code)
+                                .header(HttpHeaders.USER_AGENT, "facebookexternalhit/1.1"))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, destinationUrl));
+
+                Long clickCount = jdbcTemplate.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM click c
+                                JOIN link l ON l.id = c.link_id
+                                WHERE l.code = ?
+                                """, Long.class, code);
+
+                assertEquals(0L, clickCount);
+        }
+
         private void createDestinationAndLink(String destinationUrl, String code) {
                 String destinationName = "Tickets 2026";
 

@@ -48,7 +48,7 @@ public class RedirectService {
 
         Link link = foundLink.get();
 
-        if (countclick) {
+        if (countclick && !isBot(userAgent)) {
             Click click = new Click(OffsetDateTime.now(ZoneOffset.UTC), link, link.getDestination(),
                     classifyDevice(userAgent));
 
@@ -86,6 +86,20 @@ public class RedirectService {
         }
 
         return "other";
+    }
+
+    private boolean isBot(String userAgent) {
+        if (userAgent == null || userAgent.isBlank()) {
+            return false;
+        }
+
+        String value = userAgent.toLowerCase(Locale.ROOT);
+
+        return Set.of(
+                "facebookexternalhit", "facebot", "meta-externalagent",
+                "whatsapp", "telegrambot", "slackbot", "discordbot",
+                "twitterbot", "linkedinbot", "googlebot", "bingbot",
+                "applebot", "bot", "crawler", "spider").stream().anyMatch(value::contains);
     }
 
 }
