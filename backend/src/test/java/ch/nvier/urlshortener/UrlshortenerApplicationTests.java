@@ -1,18 +1,28 @@
 package ch.nvier.urlshortener;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.transaction.annotation.Transactional;
+
+import ch.nvier.urlshortener.click.Click;
+import ch.nvier.urlshortener.click.ClickRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -22,6 +32,8 @@ class UrlshortenerApplicationTests {
         private JdbcTemplate jdbcTemplate;
         @Autowired
         private MockMvc mockMvc;
+        @MockitoSpyBean
+        private ClickRepository clickRepository;
 
         @Test
         void contextLoads() {
@@ -150,6 +162,87 @@ class UrlshortenerApplicationTests {
                 mockMvc.perform(get("/favicon.ico"))
                                 .andExpect(status().isNotFound());
 
+        }
+
+        @Test
+        @Transactional
+        void clickInsertFailureStillRedirects() throws Exception {
+                String code = "failure-test";
+                String destinationUrl = "https://tickets.ch";
+                createDestinationAndLink(destinationUrl, code);
+
+                doThrow(new DataAccessResourceFailureException("simulated failure"))
+                                .when(clickRepository)
+                                .saveAndFlush(any(Click.class));
+
+                mockMvc.perform(get("/" + code))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, destinationUrl));
+        }
+
+        @Test
+        @Transactional
+        void storesDeviceClassInsteadOfRawUserAgent() throws Exception {
+                String code = "mobile-test";
+                String destinationUrl = "https://tickets.ch";
+                String userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile";
+                createDestinationAndLink(destinationUrl, code);
+
+                mockMvc.perform(get("/" + code)
+                                .header(HttpHeaders.USER_AGENT, userAgent))
+                                .andExpect(status().isFound());
+
+                String storedDeviceClass = jdbcTemplate.queryForObject("""
+                                SELECT c.device_class
+                                FROM click c
+                                JOIN link l ON l.id = c.link_id
+                                WHERE l.code = ?
+                                ORDER BY c.id DESC
+                                LIMIT 1
+                                """, String.class, code);
+
+                assertEquals("mobile", storedDeviceClass);
+                assertNotEquals(userAgent, storedDeviceClass);
+        }
+
+        @Test
+        @Transactional
+        void headRequestIsNotCounted() throws Exception {
+                String code = "head-count-test";
+                String destinationUrl = "https://tickets.ch";
+                createDestinationAndLink(destinationUrl, code);
+
+                mockMvc.perform(head("/" + code))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string(HttpHeaders.LOCATION, destinationUrl));
+
+                Long clickCount = jdbcTemplate.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM click c
+                                JOIN link l ON l.id = c.link_id
+                                WHERE l.code = ?
+                                """, Long.class, code);
+
+                assertEquals(0L, clickCount);
+        }
+
+        @Test
+        @Transactional
+        void getRequestIsCounted() throws Exception {
+                String code = "get-count-test";
+                String destinationUrl = "https://tickets.ch";
+                createDestinationAndLink(destinationUrl, code);
+
+                mockMvc.perform(get("/" + code));
+
+                Long clickCount = jdbcTemplate.queryForObject("""
+                                SELECT COUNT(*)
+                                FROM click c
+                                JOIN link l ON l.id = c.link_id
+                                WHERE l.code = ?
+                                """, Long.class, code);
+
+                assertEquals(1L, clickCount);
         }
 
         private void createDestinationAndLink(String destinationUrl, String code) {

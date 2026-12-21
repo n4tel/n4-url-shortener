@@ -28,8 +28,9 @@ public class RedirectController {
         }
 
         boolean countClick = "GET".equals(request.getMethod());
+        String userAgent = request.getHeader("User-Agent");
 
-        String targetUrl = redirectService.findTargetUrl(code, countClick)
+        String targetUrl = redirectService.findTargetUrl(code, countClick, userAgent)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(targetUrl))

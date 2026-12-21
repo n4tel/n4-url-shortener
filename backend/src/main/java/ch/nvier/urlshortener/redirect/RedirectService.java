@@ -32,7 +32,7 @@ public class RedirectService {
         this.clickRepository = clickRepository;
     }
 
-    public Optional<String> findTargetUrl(String code, boolean countclick) {
+    public Optional<String> findTargetUrl(String code, boolean countclick, String userAgent) {
         String normalizedCode = code.toLowerCase(Locale.ROOT);
 
         if (RESERVED_CODES.contains(normalizedCode)) {
@@ -49,7 +49,8 @@ public class RedirectService {
         Link link = foundLink.get();
 
         if (countclick) {
-            Click click = new Click(OffsetDateTime.now(ZoneOffset.UTC), link, link.getDestination(), "other");
+            Click click = new Click(OffsetDateTime.now(ZoneOffset.UTC), link, link.getDestination(),
+                    classifyDevice(userAgent));
 
             try {
                 clickRepository.saveAndFlush(click);
@@ -60,6 +61,31 @@ public class RedirectService {
         }
 
         return Optional.of(link.getDestination().getUrl());
+    }
+
+    private String classifyDevice(String userAgent) {
+        if (userAgent == null || userAgent.isBlank()) {
+            return "other";
+        }
+
+        String value = userAgent.toLowerCase(Locale.ROOT);
+
+        if (value.contains("ipad") || value.contains("tablet")
+                || value.contains("kindle") || value.contains("silk")) {
+            return "tablet";
+        }
+
+        if (value.contains("mobile") || value.contains("iphone")
+                || value.contains("ipod")) {
+            return "mobile";
+        }
+
+        if (value.contains("mozilla") || value.contains("chrome")
+                || value.contains("safari") || value.contains("firefox")) {
+            return "desktop";
+        }
+
+        return "other";
     }
 
 }
