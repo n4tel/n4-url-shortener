@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -288,6 +289,14 @@ class UrlshortenerApplicationTests {
                                 """, Long.class, code);
 
                 assertEquals(originalId, clickDestinationId);
+        }
+
+        @Test
+        void healthEndpointReportsAppAndDatabaseUp() throws Exception {
+                mockMvc.perform(get("/actuator/health"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("UP"))
+                                .andExpect(jsonPath("$.components.db.status").value("UP"));
         }
 
         private Long createDestinationAndLink(String destinationUrl, String code) {
