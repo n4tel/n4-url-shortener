@@ -24,7 +24,7 @@ CREATE TABLE click (
 );
 
 INSERT INTO destination (name, url)
-VALUES ('default', 'ft.nvier.ch');
+VALUES ('default', 'http://ft.nvier.ch/');
 
 INSERT INTO link (code, label, destination_id)
 SELECT '_direct', 'Direct / unknown', id
