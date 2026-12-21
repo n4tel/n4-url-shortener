@@ -267,19 +267,45 @@ class UrlshortenerApplicationTests {
                 assertEquals(0L, clickCount);
         }
 
-        private void createDestinationAndLink(String destinationUrl, String code) {
+        @Test
+        @Transactional
+        void clickKeepsOriginalDestinationAfterLinkMoves() throws Exception {
+                String code = "snapshot-test";
+                Long originalId = createDestinationAndLink("https://tickets2026.ch", code);
+                Long newId = createDestination("snapshot-new", "https://tickets2027.ch");
+
+                mockMvc.perform(get("/" + code));
+
+                jdbcTemplate.update(
+                                "UPDATE link SET destination_id = ? WHERE code = ?",
+                                newId, code);
+
+                Long clickDestinationId = jdbcTemplate.queryForObject("""
+                                SELECT c.destination_id
+                                FROM click c
+                                JOIN link l ON l.id = c.link_id
+                                WHERE l.code = ?
+                                """, Long.class, code);
+
+                assertEquals(originalId, clickDestinationId);
+        }
+
+        private Long createDestinationAndLink(String destinationUrl, String code) {
                 String destinationName = "Tickets 2026";
 
-                jdbcTemplate.update("INSERT INTO destination (name, url) VALUES (?,?)", destinationName,
-                                destinationUrl);
+                Long destinationId = createDestination(destinationName, destinationUrl);
 
-                Long destinationId = jdbcTemplate.queryForObject(
-                                "SELECT id FROM destination WHERE name = ?",
-                                Long.class,
-                                destinationName);
                 jdbcTemplate.update("INSERT INTO link (code, label, destination_id) VALUES (?,?,?)", code,
                                 "Instagram bio",
                                 destinationId);
+                return destinationId;
+        }
+
+        private Long createDestination(String destinationName, String destinationUrl) {
+                jdbcTemplate.update("INSERT INTO destination (name, url) VALUES (?,?)", destinationName,
+                                destinationUrl);
+                return jdbcTemplate.queryForObject("SELECT id FROM destination WHERE name = ?", Long.class,
+                                destinationName);
         }
 
 }
